@@ -28,11 +28,88 @@ button:active{box-shadow:inset 3px 3px #555,inset -3px -3px #fff;transform:trans
 .help{padding:11px;border-top:2px solid var(--c);color:var(--x);font-size:7px;line-height:1.8}.help b{color:var(--w)}
 @media(max-width:780px){.main{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr}.buttons{grid-column:1/-1}#log{height:145px}}
 @media(max-width:540px){body{padding:5px}.shell{border-width:3px}.top{font-size:7px}.main{padding:6px;gap:6px}.side{display:flex}.panel{border-width:2px}#log{height:160px}.radio{left:5px;bottom:5px;width:218px;padding:6px}.speaker{width:36px;height:24px}.rbuttons button{min-height:34px;padding:7px 3px}}
+
+/* ============ FIELD UNIT SHELL / TICKET BRIDGE ============ */
+.fu-gamebar{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:9px;
+  padding:8px 10px;
+  border-bottom:2px solid var(--cyan,#00aaaa);
+  background:var(--black,#000);
+  font-family:var(--font,"Press Start 2P",monospace);
+}
+.fu-gamebar button{
+  margin:0;
+  min-height:34px;
+  padding:7px 9px;
+  font-size:7px;
+  color:var(--black,#000);
+  background:var(--grey,#aaa);
+}
+.fu-goal{
+  min-width:0;
+  color:var(--white,#fff);
+  font-size:7px;
+  line-height:1.6;
+  text-align:center;
+}
+.fu-goal b{color:var(--yellow,#ffff55)}
+.fu-ticket{
+  color:var(--cyan,#00aaaa);
+  font-size:7px;
+  line-height:1.5;
+  text-align:right;
+  white-space:nowrap;
+}
+.fu-ticket.earned{color:var(--lime,#55ff55)}
+#fuTicketFlash{
+  position:fixed;
+  inset:50% auto auto 50%;
+  z-index:1000;
+  width:min(430px,calc(100% - 32px));
+  transform:translate(-50%,-50%) scale(.85);
+  padding:22px 18px;
+  border:5px double var(--white,#fff);
+  color:var(--yellow,#ffff55);
+  background:var(--blue,#0000aa);
+  box-shadow:0 0 0 5px var(--black,#000);
+  font-size:12px;
+  line-height:1.8;
+  text-align:center;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .12s steps(2,end),transform .12s steps(2,end);
+}
+#fuTicketFlash.on{
+  opacity:1;
+  transform:translate(-50%,-50%) scale(1);
+}
+@media(max-width:600px){
+  .fu-gamebar{
+    grid-template-columns:auto 1fr;
+  }
+  .fu-goal{
+    grid-column:1/-1;
+    grid-row:2;
+    text-align:left;
+    font-size:6px;
+  }
+  .fu-ticket{font-size:6px}
+}
 </style>
 </head>
 <body>
 <div class="shell">
   <div class="top"><span>DARTSEXE // MIDLAND SOCIAL CLUB</span><span id="clock">00:00:00</span></div>
+
+  <div class="fu-gamebar">
+    <button id="fuBack" type="button">← FIELD UNIT</button>
+    <div class="fu-goal"><b>TICKET GOAL:</b> SCORE 100+ IN ONE VISIT</div>
+    <div class="fu-ticket" id="fuTicketStatus">TICKET 0 / 1</div>
+  </div>
+  <div id="fuTicketFlash" aria-live="assertive">TICKET EARNED<br>DARTSEXE</div>
   <div class="main">
     <section class="view">
       <canvas id="game" width="640" height="480" aria-label="First-person darts game"></canvas>
@@ -86,18 +163,21 @@ function ensureAudio(){if(!soundOn)return null;if(!audioCtx){const AC=window.Aud
 function tone(f=440,d=.08,v=.04,type="square",slide=0){const ac=ensureAudio();if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.linearRampToValueAtTime(f+slide,ac.currentTime+d);g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
 function syncAudio(){ui.sound.textContent="SFX: "+(soundOn?"ON":"OFF");ui.music.textContent="MUSIC: "+(musicOn?"ON":"OFF");ui.screenSound.textContent="SFX "+(soundOn?"ON":"OFF");ui.screenMusic.textContent="MUSIC "+(musicOn?"ON":"OFF");ui.screenSound.classList.toggle("on",soundOn);ui.screenSound.classList.toggle("off",!soundOn);ui.screenMusic.classList.toggle("on",musicOn);ui.screenMusic.classList.toggle("off",!musicOn)}
 function setTrack(i){trackIndex=(i+PLAYLIST.length)%PLAYLIST.length;const t=PLAYLIST[trackIndex];ui.nowTrack.textContent=t.title;ui.nowArtist.textContent=t.artist;ui.screenTrack.textContent=t.title;bgm.pause();bgm.src=t.src;bgm.currentTime=0;bgm.volume=musicOn?0.34:0;if(musicOn)bgm.play().catch(()=>{ui.nowTrack.textContent="TAP TO START RADIO";ui.screenTrack.textContent="TAP TO START"})}
-function startMusic(){if(musicStarted)return;musicStarted=true;setTrack(Math.floor(Math.random()*PLAYLIST.length))}
+function startMusic(){
+  if(fuRadio("start"))return;if(musicStarted)return;musicStarted=true;setTrack(Math.floor(Math.random()*PLAYLIST.length))}
 function nextTrack(){setTrack(trackIndex+1)}
 function toggleSound(){soundOn=!soundOn;syncAudio();if(soundOn)tone(460,.06,.035,"square",70)}
-function toggleMusic(){musicOn=!musicOn;syncAudio();if(musicOn){startMusic();bgm.volume=.34;bgm.play().catch(()=>{})}else bgm.pause()}
-function skipTrack(){if(!musicOn){musicOn=true;syncAudio()}if(!musicStarted)startMusic();else nextTrack();bgm.volume=.34;bgm.play().catch(()=>{});addLog("RADIO SKIP // "+PLAYLIST[trackIndex].title,"good")}
+function toggleMusic(){
+  if(fuRadio("toggle"))return;musicOn=!musicOn;syncAudio();if(musicOn){startMusic();bgm.volume=.34;bgm.play().catch(()=>{})}else bgm.pause()}
+function skipTrack(){
+  if(fuRadio("skip"))return;if(!musicOn){musicOn=true;syncAudio()}if(!musicStarted)startMusic();else nextTrack();bgm.volume=.34;bgm.play().catch(()=>{});addLog("RADIO SKIP // "+PLAYLIST[trackIndex].title,"good")}
 bgm.addEventListener("ended",()=>{if(musicOn)nextTrack()});
 function reset(){stats={score:0,visit:0,dart:1,best:0,bulls:0,eighties:0};projectile=null;landed=[];visitLocked=false;ui.log.innerHTML="";addLog("MATCH RESET.");addLog("THREE DARTS PER VISIT.");setStatus("AIM AT THE BOARD");update()}
 function pCanvas(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 function sway(t){return{x:Math.sin(t*.0043)*12+Math.sin(t*.009)*4,y:Math.cos(t*.0038)*9+Math.sin(t*.0071)*3}}
 function scoreAt(x,y){const dx=x-board.x,dy=y-board.y,r=Math.hypot(dx,dy);if(r>board.r)return{n:0,label:"MISS",kind:"miss"};if(r<8)return{n:50,label:"BULLSEYE",kind:"bull"};if(r<17)return{n:25,label:"BULL",kind:"bull"};let a=Math.atan2(dx,-dy);if(a<0)a+=Math.PI*2;const base=SEG[Math.floor((a+Math.PI/20)/(Math.PI/10))%20];if(r>=108)return{n:base*2,label:"D"+base,kind:"double"};if(r>=61&&r<=72)return{n:base*3,label:"T"+base,kind:"treble"};return{n:base,label:String(base),kind:"single"}}
 function throwDart(target){ensureAudio();startMusic();if(projectile||visitLocked)return;const s=sway(now());projectile={start:{x:520,y:425},target:{x:target.x+s.x+(Math.random()-.5)*4,y:target.y+s.y+(Math.random()-.5)*4},startAt:now(),dur:620};tone(280,.055,.035,"square",100);setStatus("DART AWAY",450)}
-function resolve(x,y){projectile=null;const r=scoreAt(x,y);landed.push({x,y,born:now()});stats.score+=r.n;stats.visit+=r.n;if(r.kind==="bull")stats.bulls++;tone(135,.07,.05,"square",-35);if(r.n===0){addLog("MISS // 0","bad");setStatus("MISS",600)}else{addLog(r.label+" // +"+r.n,r.n>=50?"great":"good");setStatus(r.label+"  +"+r.n,750);if(r.n>=50){tone(520,.08,.04,"square",180);setTimeout(()=>tone(720,.1,.04,"square",120),80)}}if(stats.dart===3){const completed=stats.visit;stats.best=Math.max(stats.best,completed);if(completed===180){stats.eighties++;addLog("ONE HUNDRED AND EIGHTY!","great");setStatus("180!",1200)}visitLocked=true;update();setTimeout(()=>{addLog("VISIT TOTAL // "+completed,completed>=100?"great":"good");stats.dart=1;stats.visit=0;landed=[];visitLocked=false;update()},1000)}else{stats.dart++;update()}}
+function resolve(x,y){projectile=null;const r=scoreAt(x,y);landed.push({x,y,born:now()});stats.score+=r.n;stats.visit+=r.n;if(r.kind==="bull")stats.bulls++;tone(135,.07,.05,"square",-35);if(r.n===0){addLog("MISS // 0","bad");setStatus("MISS",600)}else{addLog(r.label+" // +"+r.n,r.n>=50?"great":"good");setStatus(r.label+"  +"+r.n,750);if(r.n>=50){tone(520,.08,.04,"square",180);setTimeout(()=>tone(720,.1,.04,"square",120),80)}}if(stats.dart===3){const completed=stats.visit;if(completed>=100)fuAwardTicket();stats.best=Math.max(stats.best,completed);if(completed===180){stats.eighties++;addLog("ONE HUNDRED AND EIGHTY!","great");setStatus("180!",1200)}visitLocked=true;update();setTimeout(()=>{addLog("VISIT TOTAL // "+completed,completed>=100?"great":"good");stats.dart=1;stats.visit=0;landed=[];visitLocked=false;update()},1000)}else{stats.dart++;update()}}
 cv.addEventListener("pointermove",e=>{const p=pCanvas(e);pointer={...p,visible:true}});cv.addEventListener("pointerleave",()=>pointer.visible=false);cv.addEventListener("pointerdown",e=>{e.preventDefault();const p=pCanvas(e);pointer={...p,visible:true};throwDart(p)});
 ui.sound.addEventListener("click",toggleSound);ui.music.addEventListener("click",toggleMusic);ui.skip.addEventListener("click",skipTrack);ui.reset.addEventListener("click",reset);ui.screenSound.addEventListener("click",toggleSound);ui.screenMusic.addEventListener("click",toggleMusic);ui.screenSkip.addEventListener("click",skipTrack);
 function drawPub(t){ctx.fillStyle=C.k;ctx.fillRect(0,0,W,H);ctx.fillStyle=C.d;ctx.fillRect(0,0,W,310);ctx.fillStyle=C.m;ctx.fillRect(0,310,W,170);ctx.strokeStyle=C.b;ctx.lineWidth=2;for(let x=0;x<W;x+=34){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+20,310);ctx.stroke()}ctx.fillStyle=C.x;ctx.fillRect(0,0,W,30);ctx.fillStyle=((t/120|0)%17===0)?C.x:C.w;ctx.fillRect(240,10,160,8);ctx.fillStyle=C.k;ctx.fillRect(28,54,150,38);ctx.fillRect(465,52,145,40);ctx.font=font(7);ctx.textBaseline="top";ctx.fillStyle=C.y;ctx.fillText("MIDLAND CLUB",43,67);ctx.fillStyle=C.c;ctx.fillText("NO OUTSIDE",481,64);ctx.fillText("DRINKS",500,79);ctx.fillStyle=C.r;ctx.fillRect(160,37,320,322);ctx.fillStyle=C.k;ctx.fillRect(181,56,278,282);ctx.strokeStyle=C.w;ctx.lineWidth=3;ctx.strokeRect(181.5,56.5,278,282);ctx.fillStyle=C.d;ctx.beginPath();ctx.moveTo(0,480);ctx.lineTo(180,359);ctx.lineTo(460,359);ctx.lineTo(640,480);ctx.closePath();ctx.fill();ctx.strokeStyle=C.c;ctx.lineWidth=2;for(let i=0;i<9;i++){ctx.beginPath();ctx.moveTo(320,359);ctx.lineTo(40+i*70,480);ctx.stroke()}ctx.fillStyle=C.k;ctx.fillRect(25,300,132,18);ctx.fillRect(485,300,130,18);ctx.fillStyle=C.y;ctx.fillRect(68,267,25,33);ctx.fillRect(535,269,25,31);ctx.fillStyle=C.w;ctx.fillRect(69,266,23,5);ctx.fillRect(536,268,23,5)}
@@ -111,6 +191,76 @@ function grain(t){const ph=(t/75|0)%4;ctx.globalAlpha=.17;ctx.fillStyle=C.w;for(
 function loop(t){drawPub(t);drawBoard();drawDarts(t);drawProjectile();drawHand(t);drawAim(t);drawHUD();grain(t);requestAnimationFrame(loop)}
 function clock(){const d=new Date();ui.clock.textContent=[d.getHours(),d.getMinutes(),d.getSeconds()].map(v=>String(v).padStart(2,"0")).join(":")}
 update();syncAudio();clock();setInterval(clock,1000);requestAnimationFrame(loop);
+
+/* ---------- shared Field Unit shell + ticket bridge ---------- */
+const FU_GAME_ID="dartsexe";
+const FU_GAME_TITLE="DARTSEXE";
+const FU_GAME_GOAL="SCORE 100+ IN ONE VISIT";
+const FU_TICKET_KEY="fieldUnitTicketsV1";
+const FU_EMBEDDED=window.parent!==window;
+
+function fuReadTickets(){
+  try{
+    const value=JSON.parse(localStorage.getItem(FU_TICKET_KEY)||"{}");
+    return value&&typeof value==="object"?value:{};
+  }catch(err){return {};}
+}
+function fuHasTicket(){return !!fuReadTickets()[FU_GAME_ID];}
+function fuUpdateTicketUI(){
+  const el=document.getElementById("fuTicketStatus");
+  if(!el)return;
+  const earned=fuHasTicket();
+  el.textContent=earned?"TICKET 1 / 1":"TICKET 0 / 1";
+  el.classList.toggle("earned",earned);
+}
+function fuAwardTicket(){
+  const tickets=fuReadTickets();
+  if(tickets[FU_GAME_ID]){fuUpdateTicketUI();return false;}
+  tickets[FU_GAME_ID]={earnedAt:Date.now(),goal:FU_GAME_GOAL};
+  try{localStorage.setItem(FU_TICKET_KEY,JSON.stringify(tickets));}catch(err){}
+  fuUpdateTicketUI();
+  const flash=document.getElementById("fuTicketFlash");
+  if(flash){
+    flash.classList.add("on");
+    setTimeout(()=>flash.classList.remove("on"),2100);
+  }
+  if(FU_EMBEDDED){
+    window.parent.postMessage({type:"FU_TICKET",game:FU_GAME_ID},"*");
+  }
+  return true;
+}
+function fuRadio(action){
+  if(!FU_EMBEDDED)return false;
+  window.parent.postMessage({type:"FU_RADIO",action},"*");
+  return true;
+}
+function fuApplyRadioState(state){
+  if(!state)return;
+  musicOn=!!state.musicOn;
+  musicStarted=!!state.started;
+  trackIndex=Number.isFinite(state.trackIndex)?state.trackIndex:0;
+  const title=state.title||"WAITING FOR INPUT";
+  const artist=state.artist||"FIELD UNIT";
+  if(ui.screenTrack)ui.screenTrack.textContent=title;
+  if(ui.nowTrack)ui.nowTrack.textContent=title;
+  if(ui.nowArtist)ui.nowArtist.textContent=artist;
+  try{syncAudio();}catch(err){}
+}
+window.addEventListener("message",event=>{
+  const data=event.data||{};
+  if(data.type==="FU_RADIO_STATE")fuApplyRadioState(data.state);
+  if(data.type==="FU_TICKET_STATE")fuUpdateTicketUI();
+});
+const fuBack=document.getElementById("fuBack");
+if(fuBack){
+  fuBack.addEventListener("click",()=>{
+    if(FU_EMBEDDED)window.parent.postMessage({type:"FU_CLOSE_GAME"},"*");
+    else window.location.href="https://field-unit.github.io/";
+  });
+}
+fuUpdateTicketUI();
+if(FU_EMBEDDED)window.parent.postMessage({type:"FU_RADIO",action:"state"},"*");
+
 })();
 </script>
 </body>
